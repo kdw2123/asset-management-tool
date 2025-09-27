@@ -1,0 +1,11 @@
+# Ignore the virtual environment
+venv/
+
+# Ignore our secret configuration file
+config.ini
+
+# Ignore the database file
+inventory.db
+
+# Ignore log files
+*.log

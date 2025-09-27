@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asset Management Dashboard</title>
+    <!-- Link to the new CSS files -->
+    <link href="{{ url_for('static', filename='vendor/all.min.css') }}" rel="stylesheet" type="text/css">
+    <link href="{{ url_for('static', filename='css/sb-admin-2.min.css') }}" rel="stylesheet">
+    <style>
+        .vulnerable-row { background-color: #f8d7da !important; }
+        .stale-row { color: #858796; font-style: italic; }
+        pre { max-height: 80px; overflow-y: auto; font-size: 0.8em; }
+    </style>
+</head>
+<body id="page-top">
+    <div id="wrapper">
+        <!-- Sidebar -->
+        <ul class="navbar-nav bg-gradient-primary sidebar sidebar-dark accordion" id="accordionSidebar">
+            <a class="sidebar-brand d-flex align-items-center justify-content-center" href="/">
+                <div class="sidebar-brand-icon rotate-n-15"><i class="fas fa-shield-alt"></i></div>
+                <div class="sidebar-brand-text mx-3">Asset Manager</div>
+            </a>
+            <hr class="sidebar-divider my-0">
+            <li class="nav-item active">
+                <a class="nav-link" href="/"><i class="fas fa-fw fa-tachometer-alt"></i><span>Dashboard</span></a>
+            </li>
+            <hr class="sidebar-divider">
+        </ul>
+        <!-- End of Sidebar -->
+
+        <div id="content-wrapper" class="d-flex flex-column">
+            <div id="content">
+                <!-- Topbar -->
+                <nav class="navbar navbar-expand navbar-light bg-white topbar mb-4 static-top shadow">
+                    <h1 class="h3 mb-0 text-gray-800">Network Inventory</h1>
+                </nav>
+                <!-- End of Topbar -->
+
+                <!-- Begin Page Content -->
+                <div class="container-fluid">
+                    <!-- Scan Control Card -->
+                    <div class="card shadow mb-4">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">Scan Control</h6>
+                        </div>
+                        <div class="card-body">
+                            {% if is_scanning %}
+                                <div class="alert alert-warning text-center" role="alert">
+                                    <strong><i class="fas fa-spinner fa-spin"></i> Scan in progress...</strong> This page will refresh automatically.
+                                </div>
+                            {% else %}
+                                <form action="/scan" method="post">
+                                    <button class="btn btn-danger btn-lg btn-block" type="submit">Run New Full Network Scan</button>
+                                </form>
+                            {% endif %}
+                            <div class="text-right mt-2"><small class="text-muted">Last Scan: {{ last_scan_time }}</small></div>
+                        </div>
+                    </div>
+
+                    <!-- Asset Table Card -->
+                    <div class="card shadow mb-4">
+                        <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                            <h6 class="m-0 font-weight-bold text-primary">Discovered Assets</h6>
+                            <!-- NEW: Filter Buttons -->
+                            <div>
+                                <a href="/?filter=online" class="btn btn-success btn-sm">Show Online Only</a>
+                                <a href="/?filter=all" class="btn btn-secondary btn-sm">Show All</a>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
+                                    <thead>
+                                        <tr>
+                                            <th>MAC Address</th><th>Last Seen IP</th><th>Hostname</th><th>OS Details</th>
+                                            <th>First Seen</th><th>Last Seen</th><th>Vulnerabilities</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for asset in assets %}
+                                        <tr class="{{ 'vulnerable-row' if asset.vulnerabilities and asset.vulnerabilities.strip() }} {{ 'stale-row' if asset.last_seen != last_scan_time }}">
+                                            <td><a href="{{ url_for('device_details', mac_address=asset.mac_address) }}">{{ asset.mac_address }}</a></td>
+                                            <td>{{ asset.ip_address }}</td><td>{{ asset.hostname }}</td>
+                                            <td>{{ asset.os_details }}</td><td>{{ asset.first_seen }}</td>
+                                            <td>{{ asset.last_seen }} {% if asset.last_seen != last_scan_time %}<span class="badge badge-pill badge-secondary ml-2">Offline</span>{% endif %}</td>
+                                            <td><pre>{{ asset.vulnerabilities or 'None' }}</pre></td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- /.container-fluid -->
+            </div>
+            <!-- End of Main Content -->
+        </div>
+        <!-- End of Content Wrapper -->
+    </div>
+    <!-- End of Page Wrapper -->
+
+    <script>
+        // Auto-refresh script is unchanged
+        let statusInterval = null;
+        function pollServerForStatus() { fetch('/scan-status').then(r=>r.json()).then(d=>{if(d.is_scanning===false){clearInterval(statusInterval);window.location.reload();}}).catch(e=>{clearInterval(statusInterval);}); }
+        window.addEventListener('load',function(){if(document.querySelector('.alert-warning')){statusInterval=setInterval(pollServerForStatus,5000);}});
+    </script>
+</body>
+</html>
